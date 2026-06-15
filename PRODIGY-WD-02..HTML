@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Stopwatch Pro — Prodigy Infotech</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Inter:wght@300;400;500&display=swap');
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+
+  :root{
+    --cyan:#00f5ff;
+    --cyan-dim:#00b8bf;
+    --cyan-glow:rgba(0,245,255,0.15);
+    --orange:#ff6b35;
+    --bg:#080c14;
+    --bg2:#0d1420;
+    --bg3:#111927;
+    --border:rgba(0,245,255,0.18);
+    --text:#e0f7fa;
+    --muted:#4a7a85;
+  }
+
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    overflow-x:hidden;
+    position:relative;
+  }
+
+  #stars{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+  header{
+    position:relative;z-index:2;
+    text-align:center;
+    padding:2.5rem 1rem 1.5rem;
+  }
+  .badge{
+    display:inline-flex;align-items:center;gap:6px;
+    background:rgba(0,245,255,0.07);
+    border:0.5px solid var(--border);
+    border-radius:20px;
+    padding:5px 14px;
+    font-size:11px;letter-spacing:0.12em;
+    color:var(--cyan-dim);
+    margin-bottom:14px;
+    font-family:'Inter',sans-serif;
+    font-weight:500;
+  }
+  .badge::before{content:'⚡';font-size:10px;}
+  h1{
+    font-family:'Orbitron',monospace;
+    font-size:clamp(28px,6vw,52px);
+    font-weight:900;
+    color:var(--cyan);
+    letter-spacing:0.08em;
+    text-shadow:0 0 30px rgba(0,245,255,0.4);
+  }
+  .subtitle{
+    font-size:12px;letter-spacing:0.2em;
+    color:var(--muted);margin-top:6px;
+  }
+
+  .card{
+    position:relative;z-index:2;
+    background:var(--bg2);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:2rem 2.5rem;
+    width:min(480px,92vw);
+    margin-bottom:1.5rem;
+  }
+  .card::before{
+    content:'';position:absolute;inset:0;
+    border-radius:16px;
+    background:radial-gradient(ellipse at 50% 0%,rgba(0,245,255,0.06) 0%,transparent 70%);
+    pointer-events:none;
+  }
+
+  .clock-wrap{
+    display:flex;justify-content:center;margin-bottom:1.8rem;
+    position:relative;
+  }
+  #clockCanvas{display:block;}
+
+  .clock-center{
+    position:absolute;top:50%;left:50%;
+    transform:translate(-50%,-50%);
+    text-align:center;pointer-events:none;
+  }
+  .clock-time{
+    font-family:'Orbitron',monospace;
+    font-size:42px;font-weight:700;
+    color:var(--cyan);
+    letter-spacing:2px;
+    text-shadow:0 0 20px rgba(0,245,255,0.5);
+    line-height:1;
+  }
+  .clock-ms{
+    font-family:'Share Tech Mono',monospace;
+    font-size:22px;color:rgba(0,245,255,0.6);
+    letter-spacing:1px;
+  }
+  .clock-status{
+    font-size:11px;letter-spacing:0.15em;
+    color:var(--muted);margin-top:4px;
+  }
+
+  .btn-row{
+    display:flex;gap:12px;justify-content:center;
+    margin-bottom:1.6rem;
+  }
+  .btn{
+    display:flex;align-items:center;gap:8px;
+    padding:10px 24px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:transparent;
+    color:var(--text);
+    font-family:'Orbitron',monospace;
+    font-size:12px;letter-spacing:0.1em;
+    cursor:pointer;
+    transition:all 0.2s;
+    font-weight:700;
+  }
+  .btn:hover{background:rgba(0,245,255,0.07);border-color:var(--cyan-dim);}
+  .btn:active{transform:scale(0.97);}
+  .btn:disabled{opacity:0.3;cursor:not-allowed;}
+  .btn.primary{
+    background:var(--cyan);
+    color:#000;border-color:var(--cyan);
+    flex:1;justify-content:center;
+    font-size:13px;
+    box-shadow:0 0 20px rgba(0,245,255,0.3);
+  }
+  .btn.primary:hover{background:#00d4db;box-shadow:0 0 30px rgba(0,245,255,0.5);}
+
+  .stats-row{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+    margin-bottom:1.6rem;
+  }
+  .stat{
+    background:var(--bg3);
+    border:0.5px solid var(--border);
+    border-radius:8px;padding:10px;text-align:center;
+  }
+  .stat-val{
+    font-family:'Orbitron',monospace;
+    font-size:15px;font-weight:700;
+    color:var(--cyan);
+  }
+  .stat-lbl{font-size:10px;color:var(--muted);letter-spacing:0.1em;margin-top:3px;}
+
+  @keyframes fadeIn{from{opacity:0;transform:translateX(-6px);}to{opacity:1;transform:translateX(0);}}
+
+  .laps-wrap{
+    background:var(--bg3);border-radius:8px;
+    border:0.5px solid var(--border);
+    overflow:hidden;margin-top:1.2rem;
+    max-height:180px;overflow-y:auto;
+  }
+  .laps-wrap::-webkit-scrollbar{width:4px;}
+  .laps-wrap::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+  .lap-header{
+    display:grid;grid-template-columns:40px 1fr 1fr;
+    gap:8px;padding:7px 12px;
+    font-size:10px;letter-spacing:0.1em;color:var(--muted);
+    border-bottom:0.5px solid var(--border);
+    font-family:'Share Tech Mono',monospace;
+  }
+  .lap-row{
+    display:grid;grid-template-columns:40px 1fr 1fr;
+    gap:8px;padding:7px 12px;
+    font-family:'Share Tech Mono',monospace;font-size:13px;
+    border-bottom:0.5px solid rgba(0,245,255,0.05);
+    animation:fadeIn 0.2s ease;
+  }
+  .lap-n{color:var(--muted);}
+  .lap-split{font-weight:500;}
+  .lap-total{color:var(--muted);}
+</style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+
+<header>
+  <div class="badge">PRODIGY INFOTECH</div>
+  <h1>STOPWATCH PRO</h1>
+ 
+</header>
+
+<div class="card">
+  <div class="clock-wrap">
+    <canvas id="clockCanvas" width="260" height="260"></canvas>
+    <div class="clock-center">
+      <div class="clock-time" id="mm-ss">00:00</div>
+      <div class="clock-ms" id="ms-d">.00</div>
+      <div class="clock-status" id="sw-st">READY</div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn" id="btn-lap" onclick="doLap()" disabled>⚑ LAP</button>
+    <button class="btn primary" id="btn-start" onclick="doStart()">▶ START</button>
+    <button class="btn" id="btn-reset" onclick="doReset()" disabled>↺ RESET</button>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat"><div class="stat-val" id="s-laps">0</div><div class="stat-lbl">LAPS</div></div>
+    <div class="stat"><div class="stat-val" id="s-best">--</div><div class="stat-lbl">BEST</div></div>
+    <div class="stat"><div class="stat-val" id="s-avg">--</div><div class="stat-lbl">AVG</div></div>
+  </div>
+
+  <div id="laps-container" style="display:none;">
+    <div class="laps-wrap">
+      <div class="lap-header"><span>#</span><span>SPLIT</span><span>TOTAL</span></div>
+      <div id="laps-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Stars ──────────────────────────────────────────────────────
+(function(){
+  const c=document.getElementById('stars'),ctx=c.getContext('2d');
+  c.width=window.innerWidth;c.height=window.innerHeight;
+  const stars=Array.from({length:120},()=>({
+    x:Math.random()*c.width,y:Math.random()*c.height,
+    r:Math.random()*1.5+0.3,a:Math.random(),da:(Math.random()-0.5)*0.008
+  }));
+  function draw(){
+    ctx.clearRect(0,0,c.width,c.height);
+    stars.forEach(s=>{
+      s.a=Math.max(0.1,Math.min(1,s.a+s.da));
+      if(s.a<=0.1||s.a>=1)s.da*=-1;
+      ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(0,245,255,${s.a*0.6})`;ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+  window.addEventListener('resize',()=>{c.width=window.innerWidth;c.height=window.innerHeight;});
+})();
+
+// ── Clock Canvas ───────────────────────────────────────────────
+const cc=document.getElementById('clockCanvas'),cctx=cc.getContext('2d');
+const CX=130,CY=130,R=108;
+
+function drawClock(progress,state){
+  cctx.clearRect(0,0,260,260);
+  for(let i=0;i<60;i++){
+    const a=(i/60)*Math.PI*2-Math.PI/2;
+    const maj=i%5===0;
+    const r1=R+(maj?6:3),r2=R+(maj?13:6);
+    cctx.beginPath();
+    cctx.moveTo(CX+Math.cos(a)*r1,CY+Math.sin(a)*r1);
+    cctx.lineTo(CX+Math.cos(a)*r2,CY+Math.sin(a)*r2);
+    cctx.strokeStyle=maj?'rgba(0,245,255,0.5)':'rgba(0,245,255,0.15)';
+    cctx.lineWidth=maj?1.5:0.8;cctx.stroke();
+  }
+  cctx.beginPath();cctx.arc(CX,CY,R,-Math.PI/2,-Math.PI/2+Math.PI*2);
+  cctx.strokeStyle='rgba(0,245,255,0.08)';cctx.lineWidth=8;cctx.stroke();
+  if(progress>0){
+    const col=state==='pause'?'rgba(255,107,53,0.9)':'rgba(0,245,255,0.9)';
+    cctx.beginPath();
+    cctx.arc(CX,CY,R,-Math.PI/2,-Math.PI/2+progress*Math.PI*2);
+    cctx.strokeStyle=col;cctx.lineWidth=8;cctx.lineCap='round';cctx.stroke();
+    const a2=-Math.PI/2+progress*Math.PI*2;
+    cctx.beginPath();cctx.arc(CX+Math.cos(a2)*R,CY+Math.sin(a2)*R,5,0,Math.PI*2);
+    cctx.fillStyle=col;cctx.fill();
+  }
+  cctx.beginPath();cctx.arc(CX,CY,4,0,Math.PI*2);
+  cctx.fillStyle='rgba(0,245,255,0.4)';cctx.fill();
+}
+
+// ── Sound Engine ───────────────────────────────────────────────
+const AC=new(window.AudioContext||window.webkitAudioContext)();
+function resumeAC(){if(AC.state==='suspended')AC.resume();}
+
+function playClick(freq=900,dur=0.06,vol=0.18){
+  resumeAC();
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.connect(g);g.connect(AC.destination);
+  o.type='square';o.frequency.setValueAtTime(freq,AC.currentTime);
+  g.gain.setValueAtTime(vol,AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+dur);
+  o.start();o.stop(AC.currentTime+dur);
+}
+
+function playStart(){
+  [600,800,1000].forEach((f,i)=>setTimeout(()=>playClick(f,0.08,0.22),i*60));
+}
+function playPause(){
+  [700,500].forEach((f,i)=>setTimeout(()=>playClick(f,0.09,0.2),i*70));
+}
+function playLap(){
+  [1100,1300].forEach((f,i)=>setTimeout(()=>playClick(f,0.07,0.18),i*55));
+}
+function playReset(){
+  [500,400,300].forEach((f,i)=>setTimeout(()=>playClick(f,0.08,0.15),i*65));
+}
+
+let tickInterval=null;
+function startTick(){
+  if(tickInterval)return;
+  tickInterval=setInterval(()=>{
+    if(!running)return;
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.connect(g);g.connect(AC.destination);
+    o.type='sine';o.frequency.setValueAtTime(1800,AC.currentTime);
+    g.gain.setValueAtTime(0.07,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+0.04);
+    o.start();o.stop(AC.currentTime+0.04);
+  },1000);
+}
+function stopTick(){clearInterval(tickInterval);tickInterval=null;}
+
+// ── Timer Logic ────────────────────────────────────────────────
+let start=0,elapsed=0,raf=null,running=false,laps=[],lapEl=0;
+const mmss=document.getElementById('mm-ss'),msd=document.getElementById('ms-d'),swSt=document.getElementById('sw-st');
+const btnStart=document.getElementById('btn-start'),btnLap=document.getElementById('btn-lap'),btnReset=document.getElementById('btn-reset');
+const sLaps=document.getElementById('s-laps'),sBest=document.getElementById('s-best'),sAvg=document.getElementById('s-avg');
+const lapsList=document.getElementById('laps-list'),lapsContainer=document.getElementById('laps-container');
+
+function pad(n){return String(n).padStart(2,'0');}
+function fmt(ms){const t=Math.floor(ms/1000);return pad(Math.floor(t/60))+':'+pad(t%60);}
+function fmtMs(ms){return'.'+pad(Math.floor((ms%1000)/10));}
+function fmtFull(ms){return fmt(ms)+fmtMs(ms);}
+
+function loop(){
+  elapsed=Date.now()-start;
+  mmss.textContent=fmt(elapsed);
+  msd.textContent=fmtMs(elapsed);
+  drawClock((elapsed%60000)/60000,'run');
+  raf=requestAnimationFrame(loop);
+}
+
+function doStart(){
+  if(!running){
+    running=true;start=Date.now()-elapsed;
+    raf=requestAnimationFrame(loop);
+    btnStart.innerHTML='⏸ PAUSE';btnLap.disabled=false;btnReset.disabled=false;
+    swSt.textContent='RUNNING';
+    playStart();startTick();
+  } else {
+    running=false;cancelAnimationFrame(raf);
+    btnStart.innerHTML='▶ RESUME';
+    swSt.textContent='PAUSED';
+    drawClock((elapsed%60000)/60000,'pause');
+    playPause();stopTick();
+  }
+}
+
+function doLap(){
+  if(!running)return;
+  const split=elapsed-lapEl;
+  laps.unshift({split,total:elapsed});lapEl=elapsed;
+  renderLaps();lapsContainer.style.display='block';
+  playLap();
+}
+
+function renderLaps(){
+  const splits=laps.map(l=>l.split);
+  const best=Math.min(...splits),worst=Math.max(...splits);
+  const avg=splits.reduce((a,b)=>a+b,0)/splits.length;
+  sLaps.textContent=laps.length;
+  sBest.textContent=fmtFull(best);
+  sAvg.textContent=fmtFull(Math.round(avg));
+  lapsList.innerHTML='';
+  laps.forEach((lap,i)=>{
+    const n=laps.length-i;
+    let col='';
+    if(laps.length>1){
+      if(lap.split===best)col='color:#69f0ae';
+      else if(lap.split===worst)col='color:#ff6b6b';
+    }
+    const r=document.createElement('div');r.className='lap-row';
+    r.innerHTML=`<span class="lap-n">${n}</span><span class="lap-split" style="${col}">${fmtFull(lap.split)}</span><span class="lap-total">${fmtFull(lap.total)}</span>`;
+    lapsList.appendChild(r);
+  });
+}
+
+function doReset(){
+  running=false;cancelAnimationFrame(raf);stopTick();
+  elapsed=0;lapEl=0;laps=[];
+  mmss.textContent='00:00';msd.textContent='.00';swSt.textContent='READY';
+  btnStart.innerHTML='▶ START';btnLap.disabled=true;btnReset.disabled=true;
+  sLaps.textContent='0';sBest.textContent='--';sAvg.textContent='--';
+  lapsList.innerHTML='';lapsContainer.style.display='none';
+  drawClock(0,'idle');
+  playReset();
+}
+
+drawClock(0,'idle');
+</script>
+</body>
+</html>
